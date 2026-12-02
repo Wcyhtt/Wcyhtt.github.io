@@ -8,7 +8,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="吴宸宇 · Chenyu Wu">
   <meta property="og:title" content="吴宸宇｜机器人与机械 · 学习和探索">
-  <meta property="og:description" content="上海交通大学机械与动力工程学院本科生。关注机器人仿真、策略学习与智能驾驶决策，附两个可交互、可复现的实验。">
+  <meta property="og:description" content="上海交通大学机械与动力工程学院本科生。关注机器人仿真、策略学习与智能驾驶决策，附三个可交互、可复现的实验。">
   <meta property="og:url" content="https://wcyhtt.github.io/">
   <meta name="twitter:card" content="summary">
   <title>吴宸宇｜机器人与机械 · 学习和探索</title>
@@ -98,9 +98,10 @@
     </section>
 
     <section class="lab section-shell" id="lab">
-      <div class="section-heading"><div><p class="eyebrow">INTERACTIVE LAB</p><h2>能亲手跑一遍的东西。</h2></div><p>每个实验都有独立页面，参数可调、结果可复现。</p></div>
+      <div class="section-heading"><div><p class="eyebrow">INTERACTIVE LAB</p><h2>能亲手跑一遍的东西。</h2></div><p>每个实验都有独立页面，数字、图与结论边界都可核对。</p></div>
       <article class="secondary-project"><div class="small-diagram" aria-hidden="true"><svg viewBox="0 0 210 130"><path d="M20 110 H195 M30 118 V14" stroke="#c7d7e6"/><line x1="30" y1="46" x2="195" y2="46" stroke="#087c72" stroke-width="1.6" stroke-dasharray="5 4"/><path d="M30 22 C60 76 78 30 100 64 S150 40 195 46" fill="none" stroke="#2575d3" stroke-width="2.2"/><path d="M30 102 C64 46 88 96 114 56 S158 42 195 46" fill="none" stroke="#38546e" stroke-width="1.6" opacity=".55"/><circle cx="195" cy="46" r="4" fill="#087c72"/></svg><span>频率收敛 · 概念示意</span></div><div><p class="eyebrow">PROBABILITY · INTERACTIVE</p><h3>随机之中，看见规律</h3><p>让 200 组模拟硬币各自抛掷 10,000 次，观察正面频率如何逼近设定的概率；可以改 p、改容许误差、换随机种子，也能把当前 200 组数据导出成 CSV。纯浏览器计算，固定种子即可复现。</p><div class="tags light"><span>大数定理</span><span>交互实验</span><span>纯浏览器</span><span>可复现</span></div><p class="project-link"><a class="text-link" href="law-of-large-numbers.html" target="_blank" rel="noopener">打开实验 →</a></p></div></article>
 <article class="secondary-project"><div class="small-diagram" aria-hidden="true"><svg viewBox="0 0 210 130"><path d="M18 108 H196 M30 116 V16" stroke="#c7d7e6"/><line x1="30" y1="26" x2="196" y2="26" stroke="#087c72" stroke-width="1.4" stroke-dasharray="5 4"/><rect x="44" y="26" width="18" height="82" fill="#245bd6" rx="2"/><rect x="92" y="26" width="18" height="82" fill="#245bd6" rx="2"/><rect x="140" y="37" width="18" height="71" fill="#245bd6" rx="2"/><rect x="188" y="81" width="18" height="27" fill="#245bd6" rx="2"/></svg><span>偏移 → 成功率 · 概念示意</span></div><div><p class="eyebrow">ROBOT LEARNING · EXPERIMENT</p><h3>行为克隆，在哪里失效</h3><p>在 RoboSuite 的 Lift 任务上采集 50 条专家演示，训练一个两层 MLP 策略：10 条演示即饱和到 100%，但把方块移出训练分布 15 cm，成功率掉到 33.3%，而同一条件下的脚本专家仍保持 100%。全部在本地 CPU 上完成。</p><div class="tags light"><span>行为克隆</span><span>RoboSuite</span><span>协变量偏移</span><span>CPU 仿真</span></div><p class="project-link"><a class="text-link" href="behavior-cloning.html" target="_blank" rel="noopener">打开实验 →</a></p></div></article>
+<article class="secondary-project"><div class="small-diagram" aria-hidden="true"><svg viewBox="0 0 210 130"><rect x="124" y="14" width="62" height="94" fill="#b4432f" opacity=".07"/><path d="M18 108 H196 M30 116 V16" stroke="#c7d7e6"/><path d="M40 29 65 27 90 30 115 34 165 83" fill="none" stroke="#245bd6" stroke-width="1.8"/><path d="M40 29 65 28 90 26 115 37 165 88" fill="none" stroke="#087c72" stroke-width="1.8"/><path d="M40 29 65 37 90 31 115 42 165 75" fill="none" stroke="#b4432f" stroke-width="1.8"/><circle cx="165" cy="83" r="3" fill="#245bd6"/><circle cx="165" cy="88" r="3" fill="#087c72"/><circle cx="165" cy="75" r="3" fill="#b4432f"/></svg><span>延迟 → 成功率 · 概念示意</span></div><div><p class="eyebrow">ROBOT LEARNING · ACTION TOKENS</p><h3>动作 token 化的代价在哪里</h3><p>在 RoboSuite 的 Lift 与 Stack 上比较三种动作表示：连续指令、8bit 量化、FAST 分词往返。压缩比 3–8 倍、轨迹偏差 1–3 mm，但闭环成功率没有可区分的差异；真正敏感的是延迟——滞后 250 ms 时三种表示一起从 96% 掉到 24–40%，而 FAST 解码本身就要 3–6 个控制步。</p><div class="tags light"><span>动作分词</span><span>FAST</span><span>RoboSuite</span><span>延迟分析</span></div><p class="project-link"><a class="text-link" href="fast-action.html" target="_blank" rel="noopener">打开实验 →</a></p></div></article>
     </section>
 
     <section class="interests section-shell" id="interests">
@@ -118,7 +119,7 @@
       <div class="foundation"><h3>正在积累的基础</h3><dl><div><dt>数学与力学</dt><dd>高等数学、线性代数、概率统计<br>正在学习理论力学与数学物理方法</dd></div><div><dt>编程与实验</dt><dd>C++ 课程基础、Python 实验实践<br>正在学习数据结构</dd></div><div><dt>下一步</dt><dd>围绕一个明确的机器人问题，<br>完成更扎实的复现与小规模验证</dd></div></dl></div>
     </section>
   </main>
-  <footer class="site-footer section-shell"><div><b>吴宸宇 <span>Chenyu Wu</span></b><p>上海交通大学 · 机械与动力工程学院</p><p class="footer-contact"><a href="mailto:w_wwwcy@sjtu.edu.cn">w_wwwcy@sjtu.edu.cn</a><a href="https://github.com/Wcyhtt" target="_blank" rel="noopener noreferrer">GitHub · Wcyhtt</a></p></div><div class="footer-right"><span>更新 2026.11</span><span>持续学习，认真验证。</span><a href="#home">回到顶部</a></div></footer>
+  <footer class="site-footer section-shell"><div><b>吴宸宇 <span>Chenyu Wu</span></b><p>上海交通大学 · 机械与动力工程学院</p><p class="footer-contact"><a href="mailto:w_wwwcy@sjtu.edu.cn">w_wwwcy@sjtu.edu.cn</a><a href="https://github.com/Wcyhtt" target="_blank" rel="noopener noreferrer">GitHub · Wcyhtt</a></p></div><div class="footer-right"><span>更新 2026.12</span><span>持续学习，认真验证。</span><a href="#home">回到顶部</a></div></footer>
 
   <dialog id="project-dialog" aria-labelledby="dialog-title"><div class="dialog-top"><span class="eyebrow">PROJECT NOTES</span><button type="button" class="close-button" id="close-details" aria-label="关闭实验详情">关闭</button></div><h2 id="dialog-title">机器人遥测缺失鲁棒性实验</h2><p class="dialog-lead">公开基线复现 · 缺失结构对照 · 普通增强验证</p>
     <h3>实验设置</h3><div class="dialog-facts"><div><span>数据集</span><b>voraus-AD · 100 Hz</b></div><div><span>基线</span><b>官方 Normalizing Flow</b></div><div><span>基线训练</span><b>CPU · 70 轮</b></div><div><span>评价周期</span><b>209 正常 + 755 故障</b></div></div>
