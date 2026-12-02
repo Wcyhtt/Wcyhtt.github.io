@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>动作 token 化的代价在哪里 · 机器人学习实验</title>
+<meta name="description" content="在 RoboSuite 的 Lift 与 Stack 任务上测量 FAST 动作分词器的四层代价：压缩率、还原误差、开环轨迹偏差、闭环成功率与延迟敏感性。">
+<style>
+:root{color-scheme:light;--ink:#15263b;--muted:#566579;--line:#dce3ed;--blue:#245bd6;--soft:#eef3ff;--green:#087c72;--red:#b4432f}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fc;color:var(--ink);font:16px/1.75 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1120px;margin:auto;padding:32px 28px 48px}
+header{padding:12px 0 25px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:13px;letter-spacing:.14em;color:var(--blue);font-weight:600}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.03em;line-height:1.28;margin:12px 0}
+h2{font-size:20px;margin:0 0 8px}
+h3{font-size:16px;margin:22px 0 6px}
+p{margin:9px 0}
+.intro{max-width:820px;color:var(--muted)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:6px}
+@media(max-width:760px){.facts{grid-template-columns:1fr 1fr}}
+.fact{border-left:3px solid var(--line);padding-left:12px}
+.fact span{display:block;font-size:13px;color:var(--muted)}
+.fact b{font-size:15px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:13px}
+tr.best td,td.best{color:var(--ink);font-weight:600}
+.chart{width:100%;height:auto;display:block;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.caption{font-size:13px;color:var(--muted);margin-top:8px}
+.subtle{font-size:13.5px;color:var(--muted)}
+.callout{background:var(--soft);border-left:3px solid var(--blue);padding:14px 16px;border-radius:0 8px 8px 0;margin:16px 0;font-size:15px}
+.warn{border-left-color:var(--red);background:#fdf1ee}
+.formula{display:block;font-family:ui-monospace,Consolas,monospace;background:#f3f6fa;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px;overflow-x:auto}
+footer{border-top:1px solid var(--line);margin-top:8px;padding-top:18px;font-size:13.5px;color:var(--muted)}
+footer a{color:var(--blue);text-decoration:none;border-bottom:1px solid currentColor}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="eyebrow">ROBOT LEARNING · 实验记录</div>
+  <h1>动作 token 化的代价在哪里</h1>
+  <p class="intro">π0-FAST 把动作块压成离散 token 再交给语言模型头，论文报告的是<b>离线</b>的压缩率与重建误差。我把它放到 RoboSuite 里量了四层：<b>压缩率、还原误差、开环轨迹偏差、闭环成功率与延迟敏感性</b>。全部在 CPU 笔记本上完成。</p>
+</header>
+
+<section class="card">
+  <h2>实验设置</h2>
+  <div class="facts">
+    <div class="fact"><span>仿真</span><b>RoboSuite 1.5.2 / MuJoCo 3.3.7</b></div>
+    <div class="fact"><span>任务 / 机器人</span><b>Lift、Stack / Panda</b></div>
+    <div class="fact"><span>动作</span><b>7 维 OSC_POSE · 20 Hz</b></div>
+    <div class="fact"><span>演示</span><b>手写状态机专家 40 条</b></div>
+    <div class="fact"><span>分词器</span><b>官方 FAST+ · 块长 10 步</b></div>
+    <div class="fact"><span>评测</span><b>配对初始状态 · 20–40 回合</b></div>
+  </div>
+  <p class="subtle" style="margin-top:16px">三个动作头共享同一结构（两层 MLP，11/17 维观测 → 70 维动作块），只改变<b>训练目标</b>：连续原始指令（raw）、8bit 均匀量化（u8）、FAST 往返重建（fast）。这样比的是"动作怎么表示"，不是"网络多大"。Lift 40 条演示共 3,069 步；Stack 40 条共 7,826 步，每条约 192 步。</p>
+</section>
+
+<section class="card">
+  <h2>第一组：压得多紧，还原多准</h2>
+  <p class="subtle">10 步 × 7 维 = 70 个数值压成多少个 token，以及还原回动作的误差。脚本专家的动作是阶梯函数，因此额外做了三种平滑信号做对照。</p>
+  <table>
+    <thead><tr><th>信号</th><th>token / 块</th><th>压缩比</th><th>FAST 误差</th><th>8bit 误差</th><th>4bit 误差</th></tr></thead>
+    <tbody>
+      <tr><td>阶梯（脚本专家）</td><td>11.7</td><td>6.0 : 1</td><td>0.0058</td><td>0.0028</td><td>0.050</td></tr>
+      <tr><td>最小 jerk</td><td>8.1</td><td>8.6 : 1</td><td>0.011</td><td>0.0028</td><td>0.050</td></tr>
+      <tr><td>正弦 1 周期</td><td>16.8</td><td>4.2 : 1</td><td>0.018</td><td>0.0028</td><td>0.050</td></tr>
+      <tr><td>正弦 2 周期</td><td>22.4</td><td>3.1 : 1</td><td>0.021</td><td>0.0028</td><td>0.050</td></tr>
+      <tr><td>正弦 4 周期</td><td>19.8</td><td>3.5 : 1</td><td>0.021</td><td>0.0028</td><td>0.050</td></tr>
+    </tbody>
+  </table>
+  <img class="chart" src="assets/fast-action/fig1-compression.png" alt="压缩率与重建误差散点图：五种信号族的 token 数与 MAE，以及 8bit、4bit 均匀量化的固定工作点">
+  <p class="caption">图 1　横轴为每块 token 数，纵轴为重建 MAE。FAST 的优势强依赖信号平滑度：阶梯信号 11.7 token，平滑信号要 17–22 个，误差大 2–4 倍。</p>
+  <div class="callout">脚本专家/位置级控制产生的<b>阶梯信号会系统性高估 FAST</b>。分词器的评测数据必须和部署时的控制模式一致，否则这个 6:1 的压缩比换个数据集就不成立。</div>
+</section>
+
+<section class="card">
+  <h2>第二组：还原误差变成多大的轨迹偏差</h2>
+  <p class="subtle">从同一个仿真状态出发，分别执行原始动作块和还原动作块，比较 10 步内末端最大距离。每支分支重复 2–3 次取中位数，黑色短横线是"原动作重复回放"的噪声地板。</p>
+  <table>
+    <thead><tr><th>信号</th><th>FAST</th><th>8bit</th><th>4bit</th><th>噪声地板</th></tr></thead>
+    <tbody>
+      <tr><td>阶梯（专家）</td><td class="best">1.30 mm</td><td>1.63 mm</td><td>19.6 mm</td><td>0.34 mm</td></tr>
+      <tr><td>最小 jerk</td><td>2.88 mm</td><td class="best">0.45 mm</td><td>9.62 mm</td><td>0.18 mm</td></tr>
+      <tr><td>正弦 1 周期</td><td>3.44 mm</td><td class="best">1.15 mm</td><td>4.20 mm</td><td>0.64 mm</td></tr>
+      <tr><td>正弦 2 周期</td><td>3.29 mm</td><td class="best">0.71 mm</td><td>3.79 mm</td><td>0.13 mm</td></tr>
+      <tr><td>正弦 4 周期</td><td>2.28 mm</td><td class="best">0.83 mm</td><td>4.20 mm</td><td>0.07 mm</td></tr>
+    </tbody>
+  </table>
+  <img class="chart" src="assets/fast-action/fig2-divergence.png" alt="按信号族与动作表示分组的末端轨迹偏差柱状图，对数纵轴，含噪声地板">
+  <p class="caption">图 2　平滑信号上 8bit（绿）的轨迹偏差明显低于 FAST（蓝），而 4bit（红）在阶梯信号上高出其余两者一个数量级。</p>
+  <div class="callout">这是 <b>4–6 倍 token 换 3–7 倍精度</b>的交换。更值得记的是：同样的量化误差，在阶梯数据上造成 19.6 mm 偏差、在正弦数据上只有约 4 mm——<b>误差大小不等于控制影响</b>，只看重建误差给分词器排名会看错。</div>
+</section>
+
+<section class="card">
+  <h2>第三组：会不会影响任务成功率</h2>
+  <p class="subtle">Lift（方块偏移 0 / 5 cm，3 个训练种子 × 40 配对回合）与 Stack（2 个种子 × 30 回合，用环境自带判定）。</p>
+  <div class="grid" style="gap:26px;margin-top:8px">
+    <div>
+      <h3 style="margin-top:0">Lift</h3>
+      <table>
+        <thead><tr><th>偏移</th><th>raw</th><th>u8</th><th>fast</th></tr></thead>
+        <tbody>
+          <tr><td>0 cm</td><td>93.7%</td><td>96.7%</td><td>95.0%</td></tr>
+          <tr><td>5 cm</td><td>53.7%</td><td>64.3%</td><td>56.3%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Stack</h3>
+      <table>
+        <thead><tr><th>种子</th><th>raw</th><th>u8</th><th>fast</th></tr></thead>
+        <tbody>
+          <tr><td>42</td><td>43%</td><td>27%</td><td>57%</td></tr>
+          <tr><td>43</td><td>27%</td><td>67%</td><td>47%</td></tr>
+          <tr><td>平均</td><td>35%</td><td>47%</td><td>52%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <img class="chart" src="assets/fast-action/fig4-seednoise.png" alt="Lift 三个种子与 Stack 两个种子的成功率柱状图，显示换种子后排名翻转">
+  <p class="caption">图 4　同一个动作头换个训练种子，排名就翻转：Stack 的 u8 在种子 42 最低（27%）、种子 43 最高（67%）。</p>
+  <div class="callout">两个任务、五个种子都指向同一结论：<b>闭环成功率上动作表示之间没有可区分的差异</b>，B 里的毫米级偏差被反馈吸收了。这也意味着一件事——<b>单种子的闭环成功率不能当证据</b>，同一设置换种子能差 17 个百分点。</div>
+</section>
+
+<section class="card">
+  <h2>第四组：延迟才是最灵敏的变量</h2>
+  <p class="subtle">策略每次重规划拿到的观测滞后 d 个控制步（1 步 = 50 ms），动作块照常立即执行。这正是真实 VLA 的处境：算的时候画面已经旧了。</p>
+  <table>
+    <thead><tr><th>延迟</th><th>等效时延</th><th>raw</th><th>u8</th><th>fast</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>0 ms</td><td>96%</td><td>96.5%</td><td>96.5%</td></tr>
+      <tr><td>1</td><td>50 ms</td><td>99%</td><td>98%</td><td>87%</td></tr>
+      <tr><td>2</td><td>100 ms</td><td>95%</td><td>100%</td><td>93.5%</td></tr>
+      <tr><td>3</td><td>150 ms</td><td>90%</td><td>86%</td><td>80%</td></tr>
+      <tr><td>5</td><td>250 ms</td><td>30%</td><td>24%</td><td>40%</td></tr>
+    </tbody>
+  </table>
+  <img class="chart" src="assets/fast-action/fig3-latency.png" alt="观测延迟与任务成功率曲线：三种动作表示在 250 毫秒时同时崩塌，红区标出 FAST 解码耗时区间">
+  <p class="caption">图 3　种子 43 两次 40 回合的平均（n=80），阴影为两次运行的范围；红色阴影是 FAST 自回归解码的耗时区间。</p>
+  <div class="callout">延迟效应大且可复现：d≤2 时 96–100%，d=5 时 24–40%（最低 15%）。三种表示<b>同等退化</b>。
+  而自回归解码本身就是延迟：本机 26M 模型 73 token/s，11–22 个 token 需要 160–310 ms，<b>折合 3–6 个控制步</b>——恰好落在成功率开始崩塌的区间。压缩省下的 token，最后以延迟的形式还回来。</div>
+</section>
+
+<section class="card">
+  <h2>一句话结论</h2>
+  <p>在这个尺度上，<b>动作 token 化的代价不在静态重建误差</b>（闭环能吸收），<b>而在与压缩率成正比的解码延迟</b>。</p>
+  <p class="subtle">这不是对 FAST 论文的否定：论文主张的是"离散化让 VLA 训练更快而效果不降"，本项目没有训练任何 VLA，不能用它支持或反对那个主张。这里新增的是闭环与延迟两层测量。</p>
+</section>
+
+<section class="card">
+  <h2>证据边界</h2>
+  <ul class="subtle" style="margin:8px 0 0;padding-left:20px">
+    <li>演示全部来自手写状态机专家，动作是阶梯函数；平滑组是合成的正弦/最小 jerk，不是真人遥操作。</li>
+    <li>策略是两层 MLP、40 条演示、单任务；种子数 2–3、每条件 20–40 回合，不足以分辨 10 个百分点以下的效应。</li>
+    <li>分支回放存在约 1 mm 的残余不确定性，已作为噪声地板报告；闭环数字有 4–12 个百分点的运行间波动。</li>
+    <li>解码延迟是"26M 模型 + 贪心 + 无批处理"的估算，不是端到端测量，只能当量级参考。</li>
+    <li>没有视觉、没有语言、没有预训练、没有真机——不涉及 π 系列 VLA 的部分。</li>
+  </ul>
+  <p class="subtle" style="margin-top:14px">完整方法、全部表格与复现命令见报告 PDF（8 页）。</p>
+</section>
+
+<section class="card">
+  <h2>复现与材料</h2>
+  <p class="subtle">Python 3.11（RoboSuite 环境）+ Python 3.13（FAST 分词器）+ PyTorch CPU。演示采集、状态快照、回放、训练与评测全部在本地完成，单次训练约 1 分钟。</p>
+  <span class="formula">collect_stack.py --demos 40          # 采集 + 每步状态快照
+build_dataset.py --h 10              # 观测→动作块，三种目标
+train_heads.py --epochs 200          # 三个动作头
+eval_c1.py / eval_d.py               # 闭环与延迟评测</span>
+  <p class="subtle">分词器为官方 <b>FAST+</b>（HuggingFace <code>physical-intelligence/fast</code>），动作块 H=10；回放协议与确定性排查记录在 <code>NOTES_determinism.md</code>。</p>
+  <p><a class="text-link" href="assets/fast-action/report.pdf" target="_blank" rel="noopener">下载完整报告（PDF，8 页）</a></p>
+</section>
+
+<footer>动作 token 化实验 · 全部在本地 CPU 上完成 · <a href="index.html">返回主页</a></footer>
+</main>
+</body>
+</html>
